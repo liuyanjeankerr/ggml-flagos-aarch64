@@ -25,6 +25,7 @@ option(GGML_BACKEND_DL   "Build ggml backends as dynamically loaded modules" ON)
 option(GGML_FLAGOS          "Build the FlagOS ggml backend" ON)
 option(GGML_FLAGOS_SPACEMIT "Build the FlagOS SpacemiT K3 provider" ON)
 option(GGML_FLAGOS_ILUVATAR "Build the FlagOS Iluvatar BI-V150 provider" OFF)
+option(GGML_FLAGOS_CPU_AARCH64 "Build the FlagOS ARM CPU provider (Q4_0/Q8_0 i8mm batch products)" OFF)
 
 # Enable stock llama.cpp tools, tests, and server when included as a subdirectory
 option(LLAMA_BUILD_COMMON   "llama: build common utils library" ON)
@@ -147,4 +148,10 @@ if (GGML_FLAGOS)
     set(GGML_INCLUDE_DIR "${FLAGOS_LLAMA_CPP_DIR}/ggml/include")
 
     add_subdirectory(ggml-flagos)
+
+    if (GGML_FLAGOS_CPU_AARCH64)
+        # prefill client for FlagMega (ctypes), on llama.cpp's public API
+        add_library(flagos-fm-llama SHARED ggml-flagos/providers/cpu-aarch64/bridge/fm-llama-client.cpp)
+        target_link_libraries(flagos-fm-llama PRIVATE llama ggml ${CMAKE_DL_LIBS})
+    endif()
 endif()

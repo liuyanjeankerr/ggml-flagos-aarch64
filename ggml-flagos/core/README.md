@@ -81,6 +81,25 @@ overflow-safe bounds, and non-overlapping same-buffer ranges, returning
 - Backend destruction enforces strict teardown ordering:
   `stream_synchronize` -> `plan_destroy` -> free workspace -> `stream_destroy`.
 
+### 6. Optional Provider Placement
+For a provider whose compiled programs fix where weights and state live (FlagMega
+cpu-aarch64: one shared rdata pool for the weights, KV/GDN state in llama's
+layout), three optional ops let it decide placement while ggml still allocates
+and frees every buffer:
+- `buffer_max_size`: the largest buffer the device maps; it is the buffer type's
+  `get_max_size`, so ggml splits allocations under it.
+- `place_tensors`: for one `alloc_buffer_n` call, the chunks to allocate and
+  each tensor's chunk and offset; tensors it leaves (`chunk_of < 0`) are packed
+  by core after the chunks, as ggml would. It must be pure: core also calls it
+  for `get_alloc_size_n`. `UNSUPPORTED` means ggml's packing for the whole list.
+- `tensors_placed`: after the allocation, the chunk buffers in placement order
+  (the provider records them as its programs' arguments).
+
+Core checks the placement (chunk in range, offset aligned, tensor inside its
+chunk, no overlap) and fails the allocation on a bad one. All three NULL =
+ggml's own packing. `tests/check_core.cpp` (`test_provider_placement`) covers
+valid, invalid and unsupported placements.
+
 ## Environment Switches
 
 - `GGML_FLAGOS_DISABLE_OPS=<op>[,<op>]`: refuse named ggml ops so the
